@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI筛选与定方案模块</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>AI筛选与定方案模块</h1>
+        <p>独立项目，通过接口读取卖家精灵模块真实候选品，生成本模块 ProductPlan。</p>
+      </div>
+      <div class="topbar-actions"><a class="nav-link" href="/settings">设置</a></div>
+    </header>
+
+    <main>
+      <section class="panel controls">
+        <div class="batch-picker">
+          <label for="batchSelect">卖家精灵批次</label>
+          <select id="batchSelect">
+            <option value="">正在读取最新批次...</option>
+          </select>
+        </div>
+        <div>
+          <label for="batchIdInput">批次 ID</label>
+          <input id="batchIdInput" value="{{ batch_id }}" placeholder="BAT_20260616_US_018" readonly />
+        </div>
+        <div>
+          <label for="candidateIdInput">候选品 ID</label>
+          <input id="candidateIdInput" placeholder="CAN_..." />
+        </div>
+        <div>
+          <label for="operatorInput">操作人</label>
+          <input id="operatorInput" value="system" />
+        </div>
+        <div class="action-cell">
+          <button class="secondary" id="loadBatchesBtn" type="button">刷新批次</button>
+          <div class="inline-status idle" id="batchStatus" aria-live="polite">等待刷新</div>
+        </div>
+        <div class="action-cell">
+          <button class="secondary compact-action" id="toggleCandidatesBtn" type="button">预览候选品</button>
+          <div class="inline-status idle" id="candidateStatus" aria-live="polite">等待预览</div>
+        </div>
+        <div class="action-cell">
+          <button id="generateOneBtn" type="button">生成单品方案</button>
+          <div class="inline-status idle" id="generateOneStatus" aria-live="polite">等待生成</div>
+        </div>
+        <div class="action-cell">
+          <button id="generateBatchBtn" type="button">批量生成</button>
+          <div class="inline-status idle" id="generateBatchStatus" aria-live="polite">等待批量生成</div>
+        </div>
+        <div class="batch-summary" id="batchSummary">请选择批次</div>
+      </section>
+<section class="candidate-section is-hidden" id="candidatePreview">
+        <div class="panel">
+          <div class="section-title">
+            <h2>上游真实候选品预览</h2>
+            <span id="candidateCount">未读取</span>
+          </div>
+          <div class="table-wrap">
+            <table class="candidate-table">
+              <thead>
+                <tr>
+                  <th>产品</th>
+                  <th>价格</th>
+                  <th>销量</th>
+                  <th>增长</th>
+                  <th>BSR</th>
+                  <th>产品信息</th>
+                  <th>评分/Review</th>
+                  <th>类目/卖家</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="candidateRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="plan-section">
+        <div class="panel">
+          <div class="section-title">
+            <h2>方案审核台</h2>
+            <span id="planCount">{{ product_plans|length }}</span>
+          </div>
+          <div class="table-wrap">
+            <table class="plan-table">
+              <thead>
+                <tr>
+                  <th>方案</th>
+                  <th>我们的定价</th>
+                  <th>SKU / 品名</th>
+                  <th>标签</th>
+                  <th>推荐 / 风险</th>
+                  <th>状态</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="planRows">
+                {% for plan in product_plans %}
+                <tr>
+                  <td>
+                    <strong>{{ plan.plan_id }}</strong>
+                    <small>ASIN {{ plan.competitor_asin or "-" }}</small>
+                    <small>{{ plan.candidate_id }}</small>
+                  </td>
+                  <td>{{ plan.our_listing_currency }} {{ "%.2f"|format(plan.our_listing_price) }} / {{ plan.our_pcs_count }}</td>
+                  <td>
+                    <strong>{{ plan.sku_draft }}</strong>
+                    <small>{{ plan.product_name_draft }}</small>
+                  </td>
+                  <td>
+                    <span class="tag {{ plan.estimated_purchase_price_tag }}">采 {{ plan.estimated_purchase_price_tag }}</span>
+                    <span class="tag {{ plan.estimated_weight_tag }}">重 {{ plan.estimated_weight_tag }}</span>
+                    <span class="tag {{ plan.estimated_volume_tag }}">体 {{ plan.estimated_volume_tag }}</span>
+                  </td>
+                  <td>
+                    <small>{{ plan.ai_recommendation_reason or "-" }}</small>
+                    <small>{{ plan.ai_risk_reason or "-" }}</small>
+                  </td>
+                  <td><span class="status-pill">{{ plan.plan_status }}</span></td>
+                  <td><small>页面加载后可操作</small></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>
+
+
+

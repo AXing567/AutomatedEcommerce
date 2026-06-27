@@ -1,0 +1,337 @@
+openapi: 3.0.3
+info:
+  title: 精铺自动化系统 API 草案
+  version: 0.5.0
+  description: |
+    本文件是根据 v0.5 接口契约生成的 OpenAPI 草案，用于给 Codex、前端、后端生成接口骨架。
+    它不是最终生产版，字段仍需结合数据库设计继续细化。
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      summary: 中枢系统健康检查
+      responses:
+        '200':
+          description: OK
+  /batches:
+    post:
+      summary: 创建批次
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBatchRequest'
+      responses:
+        '201':
+          description: Created
+    get:
+      summary: 查询批次列表
+      responses:
+        '200':
+          description: OK
+  /batches/{batch_id}/seller-sprite-collection-tasks:
+    post:
+      summary: 创建卖家精灵采集任务
+      parameters:
+        - $ref: '#/components/parameters/batch_id'
+      responses:
+        '202':
+          description: Accepted
+  /candidates/{candidate_id}/generate-plans:
+    post:
+      summary: 为候选品生成商品方案
+      parameters:
+        - $ref: '#/components/parameters/candidate_id'
+      responses:
+        '202':
+          description: Accepted
+  /product-plans:
+    get:
+      summary: 查询商品方案列表
+      parameters:
+        - name: batch_id
+          in: query
+          schema:
+            type: string
+        - name: plan_status
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+  /product-plans/{plan_id}:
+    get:
+      summary: 查询商品方案详情
+      parameters:
+        - $ref: '#/components/parameters/plan_id'
+      responses:
+        '200':
+          description: OK
+    patch:
+      summary: 修改商品方案允许编辑字段
+      parameters:
+        - $ref: '#/components/parameters/plan_id'
+      responses:
+        '200':
+          description: OK
+  /product-plans/{plan_id}/risk-check:
+    post:
+      summary: 执行合规/IP预筛
+      parameters:
+        - $ref: '#/components/parameters/plan_id'
+      responses:
+        '202':
+          description: Accepted
+  /product-plans/{plan_id}/source-search-tasks:
+    post:
+      summary: 创建1688找货源任务
+      parameters:
+        - $ref: '#/components/parameters/plan_id'
+      responses:
+        '202':
+          description: Accepted
+  /product-plans/{plan_id}/manual-approve:
+    post:
+      summary: 人工通过商品方案
+      parameters:
+        - $ref: '#/components/parameters/plan_id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualDecisionRequest'
+      responses:
+        '200':
+          description: OK
+  /product-plans/{plan_id}/manual-reject:
+    post:
+      summary: 人工排除商品方案
+      parameters:
+        - $ref: '#/components/parameters/plan_id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualDecisionRequest'
+      responses:
+        '200':
+          description: OK
+  /product-plans/{plan_id}/send-to-ymx:
+    post:
+      summary: 推送YMX上架模块
+      parameters:
+        - $ref: '#/components/parameters/plan_id'
+      responses:
+        '202':
+          description: Accepted
+  /source-plans/{source_id}/approve:
+    post:
+      summary: 人工确认货源
+      parameters:
+        - $ref: '#/components/parameters/source_id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualDecisionRequest'
+      responses:
+        '200':
+          description: OK
+  /source-plans/{source_id}/calculate-profit:
+    post:
+      summary: 计算利润
+      parameters:
+        - $ref: '#/components/parameters/source_id'
+      responses:
+        '200':
+          description: OK
+  /decision-board/product-plans:
+    get:
+      summary: 商品决策台列表
+      responses:
+        '200':
+          description: OK
+  /listing-tasks/{listing_task_id}/image-review:
+    post:
+      summary: 图片一致性审核
+      parameters:
+        - $ref: '#/components/parameters/listing_task_id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImageReviewRequest'
+      responses:
+        '200':
+          description: OK
+  /callbacks/ymx/listing-materials:
+    post:
+      summary: YMX回写文案图片
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/YmxListingMaterialsCallback'
+      responses:
+        '200':
+          description: OK
+  /callbacks/ymx/listing-status:
+    post:
+      summary: YMX回写上架状态
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/YmxListingStatusCallback'
+      responses:
+        '200':
+          description: OK
+  /listing-tasks/{listing_task_id}/create-purchase-task:
+    post:
+      summary: 创建采购任务
+      parameters:
+        - $ref: '#/components/parameters/listing_task_id'
+      responses:
+        '202':
+          description: Accepted
+  /callbacks/lingxing/purchase-status:
+    post:
+      summary: 领星回写采购状态
+      responses:
+        '200':
+          description: OK
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: token
+  parameters:
+    batch_id:
+      name: batch_id
+      in: path
+      required: true
+      schema:
+        type: string
+    candidate_id:
+      name: candidate_id
+      in: path
+      required: true
+      schema:
+        type: string
+    plan_id:
+      name: plan_id
+      in: path
+      required: true
+      schema:
+        type: string
+    source_id:
+      name: source_id
+      in: path
+      required: true
+      schema:
+        type: string
+    listing_task_id:
+      name: listing_task_id
+      in: path
+      required: true
+      schema:
+        type: string
+  schemas:
+    CreateBatchRequest:
+      type: object
+      required: [site_code, store_name, brand_name, owner_name, owner_initials]
+      properties:
+        site_code:
+          type: string
+          example: AU
+        store_name:
+          type: string
+        brand_name:
+          type: string
+        owner_name:
+          type: string
+        owner_initials:
+          type: string
+        default_ad_rate:
+          type: number
+          example: 0.15
+        profit_threshold:
+          type: number
+          example: 0.10
+        default_purchase_quantity:
+          type: integer
+          example: 10
+    ManualDecisionRequest:
+      type: object
+      required: [reviewer, reason]
+      properties:
+        reviewer:
+          type: string
+        reason:
+          type: string
+    ImageReviewRequest:
+      type: object
+      required: [decision, reviewer, reason]
+      properties:
+        decision:
+          type: string
+          enum: [approved, rejected]
+        reviewer:
+          type: string
+        reason:
+          type: string
+    YmxListingMaterialsCallback:
+      type: object
+      required: [listing_task_id, ymx_task_id, status]
+      properties:
+        listing_task_id:
+          type: string
+        ymx_task_id:
+          type: string
+        status:
+          type: string
+        listing_title:
+          type: string
+        listing_bullet_points:
+          type: array
+          items:
+            type: string
+        listing_description:
+          type: string
+        listing_search_terms:
+          type: string
+        listing_image_urls:
+          type: array
+          items:
+            type: string
+    YmxListingStatusCallback:
+      type: object
+      required: [listing_task_id, ymx_task_id, status]
+      properties:
+        listing_task_id:
+          type: string
+        ymx_task_id:
+          type: string
+        status:
+          type: string
+          enum: [listed_success, listed_failed]
+        amazon_asin:
+          type: string
+        error_code:
+          type: string
+          nullable: true
+        error_message:
+          type: string
+          nullable: true

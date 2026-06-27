@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>合规/IP筛选工作台</title>
+    <link rel="stylesheet" href="/static/styles.css?v=20260625-workbench-6" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="brand-block">
+        <span class="app-mark">IP</span>
+        <div>
+          <h1>合规/IP筛选工作台</h1>
+          <p>按批次处理人工通过的商品方案</p>
+        </div>
+      </div>
+      <nav class="nav-links" aria-label="主导航">
+        <a class="active" href="/">筛选工作台</a>
+        <a href="/settings">设置</a>
+        <a href="/docs" target="_blank" rel="noreferrer">API 接口文档</a>
+      </nav>
+      <div class="header-actions">
+        <span id="statusText" class="status-pill">__INITIAL_STATUS_TEXT__</span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="toolbar">
+        <div class="field batch-field">
+          <label for="batchSelect">批次</label>
+          <select id="batchSelect">
+            __INITIAL_BATCH_OPTION__
+          </select>
+        </div>
+        <div class="field">
+          <label for="planStatusInput">方案状态</label>
+          <input id="planStatusInput" value="manual_approved" />
+        </div>
+        <div class="field compact-field">
+          <label for="maxPlansInput">最多读取</label>
+          <input id="maxPlansInput" type="number" min="1" max="1000" value="200" />
+        </div>
+        <div class="field compact-field">
+          <label for="concurrencyInput">AI 并发</label>
+          <input id="concurrencyInput" type="number" min="1" max="20" value="5" />
+        </div>
+        <button id="batchRiskCheckBtn" class="button primary" type="button">批量 AI 筛选</button>
+        <div id="toolbarStatus" class="inline-status" aria-live="polite"></div>
+      </section>
+
+      <section class="summary-strip" aria-label="批次统计">
+        <article>
+          <span>当前批次</span>
+          <strong id="currentBatchText">__INITIAL_CURRENT_BATCH_TEXT__</strong>
+        </article>
+        <article>
+          <span>全部商品</span>
+          <strong id="countAll">0</strong>
+        </article>
+        <article>
+          <span>待筛选</span>
+          <strong id="countPending">0</strong>
+        </article>
+        <article>
+          <span>通过</span>
+          <strong id="countPassed">0</strong>
+        </article>
+        <article>
+          <span>待审核</span>
+          <strong id="countReview">0</strong>
+        </article>
+        <article>
+          <span>不通过</span>
+          <strong id="countBlocked">0</strong>
+        </article>
+      </section>
+
+      <section class="workbench-grid">
+        <section class="panel list-panel">
+          <div class="panel-header">
+            <div>
+              <h2>待处理商品</h2>
+              <p id="batchSummary">正在读取最新批次商品方案</p>
+              <p id="listStatus" class="local-status" aria-live="polite"></p>
+            </div>
+            <div class="segmented" role="tablist" aria-label="筛选结果分组">
+              <button class="active" type="button" data-bucket="all">全部</button>
+              <button type="button" data-bucket="pending">待筛</button>
+              <button type="button" data-bucket="passed">通过</button>
+              <button type="button" data-bucket="review_pending">待审核</button>
+              <button type="button" data-bucket="blocked">不通过</button>
+            </div>
+          </div>
+          <div id="batchPlanRows" class="product-list">
+            <div class="empty-state">正在读取最新批次的人工通过商品。</div>
+          </div>
+        </section>
+
+        <aside class="panel detail-panel">
+          <div class="panel-header">
+            <div>
+              <h2>商品详情</h2>
+              <p id="selectedPlanText">尚未选择商品</p>
+            </div>
+            <span id="latestRiskCheckId" class="muted">暂无记录</span>
+          </div>
+
+          <form id="riskForm" class="detail-form">
+            <input name="plan_id" type="hidden" value="" />
+            <input name="candidate_id" type="hidden" value="" />
+            <input name="competitor_main_image_url" type="hidden" value="" />
+            <input name="operator" type="hidden" value="tester" />
+            <input name="competitor_brand" type="hidden" value="" />
+            <input name="competitor_category_tree" type="hidden" value="" />
+            <input name="sku_draft" type="hidden" value="" />
+            <input name="product_name_draft" type="hidden" value="" />
+            <textarea name="competitor_bullet_points" hidden></textarea>
+            <input name="competitor_title" type="hidden" value="" />
+
+            <div class="preview-block">
+              <img id="mainImagePreview" alt="竞品主图预览" />
+              <div class="product-copy">
+                <h3 id="detailTitle">从左侧列表选择商品</h3>
+                <dl>
+                  <div><dt>竞品 ASIN</dt><dd id="detailAsin">-</dd></div>
+                  <div><dt>竞品品牌</dt><dd id="detailBrand">-</dd></div>
+                  <div><dt>类目</dt><dd id="detailCategory">-</dd></div>
+                  <div><dt>SKU 草稿</dt><dd id="detailSku">-</dd></div>
+                  <div><dt>品名草稿</dt><dd id="detailName">-</dd></div>
+                  <div><dt>价格/件数</dt><dd id="detailPrice">-</dd></div>
+                </dl>
+              </div>
+            </div>
+
+            <div class="detail-section">
+              <h3>五点描述</h3>
+              <ul id="detailBullets" class="bullet-list">
+                <li>暂无商品描述</li>
+              </ul>
+            </div>
+
+            <div class="metric-grid">
+              <article><span>合规结果</span><strong id="complianceResult">-</strong></article>
+              <article><span>IP 风险</span><strong id="ipRiskLevel">-</strong></article>
+              <article><span>审核状态</span><strong id="reviewStatus">-</strong></article>
+              <article><span>上架准入</span><strong id="listingAllowed">-</strong></article>
+            </div>
+
+            <div class="detail-section">
+              <h3>风险标签</h3>
+              <div id="riskTags" class="tag-list"></div>
+            </div>
+            <div class="detail-section">
+              <h3>风险原因</h3>
+              <p id="riskReason" class="reason-text">等待筛选。</p>
+            </div>
+            <div class="detail-section">
+              <h3>阻断原因</h3>
+              <ul id="blockReasons" class="reason-list"></ul>
+            </div>
+
+            <div class="review-controls">
+              <label for="reviewerInput">审核人</label>
+              <input id="reviewerInput" value="阿星" />
+              <label for="reviewReasonInput">审核原因</label>
+              <input id="reviewReasonInput" value="人工确认可测试" />
+            </div>
+
+            <div class="action-row">
+              <button id="riskCheckBtn" class="button primary" type="submit">AI 筛选当前商品</button>
+              <button id="approveBtn" class="button success" type="button">人工放行</button>
+              <button id="rejectBtn" class="button danger" type="button">人工驳回</button>
+            </div>
+            <div id="detailStatus" class="local-status action-status" aria-live="polite"></div>
+          </form>
+        </aside>
+      </section>
+
+      <section class="panel results-panel">
+        <div class="panel-header">
+          <div>
+            <h2>当前批次筛选结果</h2>
+            <p><span id="historyFilterText">未选择批次</span> 的风险状态、筛选历史和异常记录</p>
+            <p id="resultsStatus" class="local-status" aria-live="polite"></p>
+          </div>
+        </div>
+        <div class="results-grid">
+          <section>
+            <h3>风险状态 <span id="riskStateCount">0</span></h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>方案</th>
+                    <th>风险</th>
+                    <th>审核</th>
+                    <th>准入</th>
+                    <th>原因</th>
+                  </tr>
+                </thead>
+                <tbody id="riskStateRows"></tbody>
+              </table>
+            </div>
+          </section>
+          <section>
+            <h3>筛选历史 <span id="riskCheckCount">0</span></h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>检查 ID</th>
+                    <th>方案</th>
+                    <th>结果</th>
+                    <th>时间</th>
+                  </tr>
+                </thead>
+                <tbody id="riskCheckRows"></tbody>
+              </table>
+            </div>
+          </section>
+          <section>
+            <h3>异常池 <span id="exceptionCount">0</span></h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>异常池</th>
+                    <th>对象</th>
+                    <th>等级</th>
+                    <th>原因</th>
+                  </tr>
+                </thead>
+                <tbody id="exceptionRows"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <pre id="jsonOutput" class="debug-output">{}</pre>
+    </main>
+
+    <script id="bootstrapData" type="application/json">__BOOTSTRAP_JSON__</script>
+    <script src="/static/app.js?v=20260625-workbench-6"></script>
+  </body>
+</html>

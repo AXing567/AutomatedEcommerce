@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>卖家精灵选品模块</title>
+    <link rel="stylesheet" href="/static/styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>卖家精灵选品模块</h1>
+        <p>真实 SellerSprite 市场分析产品报表 · 独立前后端模块</p>
+      </div>
+      <div class="top-actions">
+        <a href="/docs" target="_blank">API Docs</a>
+        <button id="refreshBtn">刷新</button>
+      </div>
+    </header>
+
+    <main class="shell">
+      <section class="control-panel">
+        <div class="panel-title">
+          <h2>创建真实采集任务</h2>
+          <span id="statusText">就绪</span>
+        </div>
+        <form id="selectionForm">
+          <input type="hidden" name="mode" value="real">
+          <div class="form-section">
+            <div class="form-section-title">
+              <h3>用户批次信息</h3>
+              <span>系统记录</span>
+            </div>
+            <div class="form-grid">
+              <label>用户自身站点
+                <select name="site_code">
+                  <option value="US" selected>US</option>
+                  <option value="AU">AU</option>
+                  <option value="CA">CA</option>
+                  <option value="UK">UK</option>
+                </select>
+              </label>
+              <label>店铺<input name="store_name" value="精铺测试店" required></label>
+              <label>品牌<input name="brand_name" value="TestBrand" required></label>
+              <label>负责人<input name="owner_name" value="AXing" required></label>
+              <label>姓名缩写<input name="owner_initials" value="AX" required></label>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <div class="form-section-title">
+              <h3>卖家精灵查询范围</h3>
+              <span>真实数据来源</span>
+            </div>
+            <div class="form-grid">
+              <label>卖家精灵筛选站点
+                <select name="market_id">
+                  <option value="1" selected>US 美国站</option>
+                  <option value="7">CA 加拿大站</option>
+                  <option value="3">UK 英国站</option>
+                  <option value="4">DE 德国站</option>
+                  <option value="5">FR 法国站</option>
+                  <option value="6">JP 日本站</option>
+                  <option value="35691">IT 意大利站</option>
+                  <option value="44551">ES 西班牙站</option>
+                  <option value="44571">IN 印度站</option>
+                </select>
+              </label>
+              <label class="wide">卖家精灵类目 / nodeIdPath（可选）<input name="keyword_or_node" placeholder="不填则按选产品页筛选条件查询"></label>
+              <label>抓取页数<input name="page_count" type="number" min="1" max="20" value="2"></label>
+              <label>每页数量<input name="page_size" type="number" min="1" max="100" value="50"></label>
+            </div>
+          </div>
+
+          <div class="form-section collapsible-section is-collapsed" id="sellerSpriteFiltersSection">
+            <div class="form-section-title">
+              <div>
+                <h3>卖家精灵筛选指标</h3>
+                <span>默认值已按当前选品要求预填，其他字段可按需填写</span>
+              </div>
+              <button type="button" id="toggleFiltersBtn" class="ghost compact" aria-controls="sellerSpriteFilters" aria-expanded="false">展开指标</button>
+            </div>
+            <div id="sellerSpriteFilters" class="seller-sprite-filter-grid" hidden>
+              <section class="filter-column filter-column-sales">
+                <h4 class="filter-heading">销售表现</h4>
+                <div class="filter-row">
+                  <span class="filter-label">月销量</span>
+                  <div class="range-row">
+                    <input name="monthly_sales_min" type="number" min="0" value="600" placeholder="最小值">
+                    <span class="range-separator">~</span>
+                    <input name="monthly_sales_max" type="number" min="0" value="50000" placeholder="最大值">
+                  </div>
+                </div>
+                <div class="filter-row">
+                  <span class="filter-label">月销售额</span>
+                  <div class="range-row">
+                    <input name="monthly_revenue_min" type="number" min="0" step="0.01" placeholder="最小值">
+                    <span class="range-separator">~</span>
+                    <input name="monthly_revenue_max" type="number" min="0" step="0.01" placeholder="最大值">
+                  </div>
+                </div>
+                <div class="filter-row">
+                  <span class="filter-label">子体销量</span>
+                  <div class="range-row">
+                    <input name="sub_sales_min" type="number" min="0" placeholder="最小值">
+                    <span class="range-separator">~</span>
+                    <input name="sub_sales_max" type="number" min="0" placeholder="最大值">
+                  </div>
+                </div>
+                <div class="filter-row">
+                  <span class="filter-label">月销量增长率</span>
+                  <div class="range-row">
+                    <input name="monthly_sales_growth_rate_min" type="number" min="0" step="0.1" value="5" placeholder="最小值">
+                    <span class="range-separator">~</span>
+                    <input name="monthly_sales_growth_rate_max" type="number" min="0" step="0.1" placeholder="最大值">
+                  </div>
+                </div>
+                <div class="filter-row">
+                  <span class="filter-label">BSR</span>
+                  <div class="range-row">
+                    <input name="bsr_rank_min" type="number" min="0" placeholder="最小值">
+                    <span class="range-separator">~</span>
+                    <input name="bsr_rank_max" type="number" min="0" value="100000" placeholder="最大值">
+                  </div>
+                </div>
+                <div class="filter-row">
+                  <span class="filter-label">小类BSR</span>
+                  <div class="range-row">
+                    <input name="sub_bsr_rank_min" type="number" min="0" placeholder="最小值">
+                    <span class="range-separator">~</span>
+                    <input name="sub_bsr_rank_max" type="number" min="0" placeholder="最大值">
+                  </div>
+                </div>
+                <div class="filter-row">
+                  <span class="filter-label">BSR增长数</span>
+                  <div class="range-row">
+                    <input name="bsr_growth_value_min" type="number" min="0" step="0.1" value="100" placeholder="最小值">
+                    <span class="range-separator">~</span>
+                    <input name="bsr_growth_value_max" type="number" min="0" step="0.1" placeholder="最大值">
+                  </div>
+                </div>
+                <div class="filter-row">
+                  <span class="filter-label">BSR增长率</span>
+                  <div class="range-row">
+                    <input name="bsr_growth_rate_min" type="number" min="0" step="0.1" value="2" placeholder="最小值">
+                    <span class="range-separator">~</span>
+                    <input name="bsr_growth_rate_max" type="number" min="0" step="0.1" placeholder="最大值">
+                  </div>
+                </div>
+              </section>
+
+              <section class="filter-column filter-column-product">
+                <h4 class="filter-heading">产品信息</h4>
+                <div class="filter-two-col">
+                  <div class="filter-row">
+                    <span class="filter-label">变体数</span>
+                    <div class="range-row">
+                      <input name="variation_count_min" type="number" min="0" placeholder="最小值">
+                      <span class="range-separator">~</span>
+                      <input name="variation_count_max" type="number" min="0" value="10" placeholder="最大值">
+                    </div>
+                  </div>
+                  <div class="filter-row">
+                    <span class="filter-label">价格</span>
+                    <div class="range-row">
+                      <input name="price_min" type="number" min="0" step="0.01" value="8" placeholder="最小值">
+                      <span class="range-separator">~</span>
+                      <input name="price_max" type="number" min="0" step="0.01" value="30" placeholder="最大值">
+                    </div>
+                  </div>
+                  <div class="filter-row">
+                    <span class="filter-label">Q&A</span>
+                    <div class="range-row">
+                      <input name="qa_min" type="number" min="0" placeholder="最小值">
+                      <span class="range-separator">~</span>
+                      <input name="qa_max" type="number" min="0" placeholder="最大值">
+                    </div>
+                  </div>
+                  <div class="filter-row">
+                    <span class="filter-label">评分数</span>
+                    <div class="range-row">
+                      <input name="review_count_min" type="number" min="0" placeholder="最小值">
+                      <span class="range-separator">~</span>
+                      <input name="review_count_max" type="number" min="0" placeholder="最大值">
+                    </div>
+                  </div>
+                  <div class="filter-row">
+                    <span class="filter-label">评分值</span>
+                    <div class="range-row">
+                      <input name="rating_value_min" type="number" min="0" max="5" step="0.1" placeholder="最小值">
+                      <span class="range-separator">~</span>
+                      <input name="rating_value_max" type="number" min="0" max="5" step="0.1" placeholder="最大值">
+                    </div>
+                  </div>
+                  <div class="filter-row">
+                    <span class="filter-label">退货率</span>
+                    <div class="range-row">
+                      <input name="return_rate_min" type="number" min="0" step="0.1" placeholder="最小值">
+                      <span class="range-separator">~</span>
+                      <input name="return_rate_max" type="number" min="0" step="0.1" placeholder="最大值">
+                    </div>
+                  </div>
+                  <div class="filter-row">
+                    <span class="filter-label">毛利率</span>
+                    <div class="range-row">
+                      <input name="gross_margin_min" type="number" min="0" step="0.1" placeholder="最小值">
+                      <span class="range-separator">~</span>
+                      <input name="gross_margin_max" type="number" min="0" step="0.1" placeholder="最大值">
+                    </div>
+                  </div>
+                  <div class="filter-row">
+                    <span class="filter-label">FBA运费</span>
+                    <div class="range-row">
+                      <input name="fba_fee_min" type="number" min="0" step="0.01" placeholder="最小值">
+                      <span class="range-separator">~</span>
+                      <input name="fba_fee_max" type="number" min="0" step="0.01" placeholder="最大值">
+                    </div>
+                  </div>
+                  <div class="filter-row">
+                    <span class="filter-label">包装重量</span>
+                    <div class="range-row">
+                      <input name="package_weight_min_g" type="number" min="0" step="0.1" placeholder="最小值">
+                      <span class="range-separator">~</span>
+                      <input name="package_weight_max_g" type="number" min="0" step="0.1" value="150" placeholder="最大值">
+                    </div>
+                  </div>
+                  <div class="filter-row">
+                    <span class="filter-label">LQS</span>
+                    <div class="range-row">
+                      <input name="lqs_min" type="number" min="0" step="0.1" placeholder="最小值">
+                      <span class="range-separator">~</span>
+                      <input name="lqs_max" type="number" min="0" step="0.1" placeholder="最大值">
+                    </div>
+                  </div>
+                  <label class="filter-row">上架时间
+                    <select name="listing_age_months_max">
+                      <option value="">不限</option>
+                      <option value="3" selected>近3个月</option>
+                      <option value="6">近6个月</option>
+                      <option value="12">近12个月</option>
+                    </select>
+                  </label>
+                  <fieldset class="choice-group filter-row">
+                    <legend>包装尺寸</legend>
+                    <label><input name="package_size_tiers" type="checkbox" value="small_standard" checked> 小号标准尺寸</label>
+                    <label><input name="package_size_tiers" type="checkbox" value="large_standard"> 大号标准尺寸</label>
+                    <label><input name="package_size_tiers" type="checkbox" value="small_oversize"> 小号大件</label>
+                  </fieldset>
+                  <label class="check filter-row"><input name="low_price_product" type="checkbox"> 低价商品</label>
+                </div>
+              </section>
+
+              <section class="filter-column filter-column-competitor">
+                <h4 class="filter-heading">竞品筛选</h4>
+                <div class="filter-two-col">
+                  <div class="filter-row">
+                    <span class="filter-label">卖家数量</span>
+                    <div class="range-row">
+                      <input name="seller_count_min" type="number" min="0" placeholder="最小值">
+                      <span class="range-separator">~</span>
+                      <input name="seller_count_max" type="number" min="0" placeholder="最大值">
+                    </div>
+                  </div>
+                  <label class="filter-row">卖家所属地<input name="seller_locations" value="中国" placeholder="多个用英文逗号分隔"></label>
+                  <label class="filter-row">包含品牌<input name="include_brands" placeholder="多个用英文逗号分隔"></label>
+                  <label class="filter-row">排除品牌<input name="exclude_brands" value="amazon,Amazon Basics,apple" placeholder="多个用英文逗号分隔"></label>
+                  <label class="filter-row">包含卖家<input name="include_sellers" placeholder="多个用英文逗号分隔"></label>
+                  <label class="filter-row">排除卖家<input name="exclude_sellers" value="amazon,Amazon Basics,apple" placeholder="多个用英文逗号分隔"></label>
+                  <label class="filter-row filter-row-wide">排除关键词<input name="exclude_keywords" value="basic,graduation,mother,mum,father" placeholder="多个用英文逗号分隔"></label>
+                  <label class="filter-row filter-row-wide">包含关键词<input name="include_keywords" placeholder="多个用英文逗号分隔"></label>
+                  <label class="filter-row">关键词匹配方式
+                    <select name="keyword_match_type">
+                      <option value="fuzzy" selected>模糊匹配</option>
+                      <option value="phrase">词组匹配</option>
+                      <option value="exact">精准匹配</option>
+                    </select>
+                  </label>
+                  <fieldset class="choice-group filter-row">
+                    <legend>配送方式</legend>
+                    <label><input name="fulfillment_types" type="checkbox" value="AMZ"> AMZ</label>
+                    <label><input name="fulfillment_types" type="checkbox" value="FBA" checked> FBA</label>
+                    <label><input name="fulfillment_types" type="checkbox" value="FBM" checked> FBM</label>
+                  </fieldset>
+                  <label class="filter-row">主图视频
+                    <select name="main_image_video">
+                      <option value="any" selected>不限</option>
+                      <option value="has_video">含视频</option>
+                      <option value="no_video">不含视频</option>
+                    </select>
+                  </label>
+                  <fieldset class="choice-group filter-row filter-row-wide">
+                    <legend>商品标识</legend>
+                    <label><input name="product_tags" type="checkbox" value="BestSeller"> Best Seller</label>
+                    <label><input name="product_tags" type="checkbox" value="AmazonChoice"> Amazon's Choice</label>
+                    <label><input name="product_tags" type="checkbox" value="NewRelease"> New Release</label>
+                    <label><input name="product_tags" type="checkbox" value="APlus"> A+</label>
+                    <label><input name="product_tags" type="checkbox" value="NoAPlus"> 不含A+</label>
+                  </fieldset>
+                  <label class="check filter-row"><input name="missing_values_pass" type="checkbox" checked> 缺失指标仍保留</label>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="primary">创建并采集真实数据</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="summary-grid">
+        <article>
+          <strong>{{ batches|length }}</strong>
+          <span>批次</span>
+        </article>
+        <article>
+          <strong>{{ tasks|length }}</strong>
+          <span>任务</span>
+        </article>
+        <article>
+          <strong>{{ candidates|length }}</strong>
+          <span>筛选后候选品</span>
+        </article>
+      </section>
+
+      <section class="batch-dropdown-wrap">
+        <button type="button" id="toggleBatchHistoryBtn" class="ghost" aria-controls="batchHistoryPanel" aria-expanded="false">查看历史批次</button>
+        <div id="batchHistoryPanel" class="batch-dropdown" hidden>
+          <div class="batch-dropdown-head">
+            <h2>历史批次</h2>
+            <span id="batchPageText">每页20条</span>
+          </div>
+          <div class="batch-list" id="batchList">
+            {% for batch in batches %}
+            <article class="batch-card" data-batch-row>
+              <div class="batch-heading">
+                <a href="/?batch_id={{ batch.batch_id }}">{{ batch.batch_id }}</a>
+                <button type="button" class="ghost compact copy-batch-id" data-copy="{{ batch.batch_id }}">复制ID</button>
+              </div>
+              <div class="batch-meta">
+                <span>{{ batch.site_code }}</span>
+                <span>{{ batch.store_name }}</span>
+                <span>{{ batch.brand_name }}</span>
+                <span>{{ batch.owner_name }} / {{ batch.owner_initials }}</span>
+              </div>
+              <div class="batch-foot">
+                <small>{{ batch.created_at }}</small>
+                <span class="status status-{{ batch.batch_status }}">{{ batch.batch_status }}</span>
+              </div>
+            </article>
+            {% else %}
+            <div class="empty">暂无批次记录</div>
+            {% endfor %}
+          </div>
+          <div class="batch-pagination" id="batchPagination" data-page-size="20">
+            <button type="button" id="prevBatchPageBtn" class="ghost compact">上一页</button>
+            <span id="batchPageIndicator">第 1 / 1 页</span>
+            <button type="button" id="nextBatchPageBtn" class="ghost compact">下一页</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="results">
+        <div class="section-title">
+          <h2>选品结果</h2>
+          <div class="filters">
+            <input id="searchInput" placeholder="搜索 ASIN / 标题 / 品牌">
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="candidateTable">
+            <thead>
+              <tr>
+                <th>产品</th>
+                <th>价格</th>
+                <th>销量</th>
+                <th>增长</th>
+                <th>BSR</th>
+                <th>产品信息</th>
+                <th>评分/Review</th>
+                <th>类目/卖家</th>
+                <th>来源/状态</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in candidates %}
+              <tr>
+                <td>
+                  <div class="product">
+                    <img src="{{ item.competitor_main_image_url or '/static/placeholder.svg' }}" alt="">
+                    <div>
+                      <a href="{{ item.competitor_url }}" target="_blank">{{ item.competitor_asin }}</a>
+                      <p>{{ item.competitor_title }}</p>
+                      <small>{{ item.competitor_brand or '-' }}</small>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <strong>{{ item.competitor_currency or '' }} {{ "%.2f"|format(item.competitor_price) if item.competitor_price is not none else '-' }}</strong>
+                </td>
+                <td>
+                  <strong>{{ item.monthly_sales or '-' }}</strong>
+                  <small>{{ "%.2f"|format(item.monthly_revenue) if item.monthly_revenue is not none else '-' }}</small>
+                </td>
+                <td>
+                  <strong>{{ "%.2f%%"|format(item.monthly_sales_growth_rate) if item.monthly_sales_growth_rate is not none else '-' }}</strong>
+                  <small>月销量增长率</small>
+                </td>
+                <td>
+                  <strong>{{ item.competitor_bsr_rank or '-' }}</strong>
+                  <small>增长数 {{ "%.2f"|format(item.competitor_bsr_growth_value) if item.competitor_bsr_growth_value is not none else '-' }}</small>
+                  <small>增长率 {{ "%.2f%%"|format(item.competitor_bsr_growth_rate) if item.competitor_bsr_growth_rate is not none else '-' }}</small>
+                </td>
+                <td>
+                  <strong>变体 {{ item.variation_count if item.variation_count is not none else '-' }}</strong>
+                  <small>重量 {{ "%.1f g"|format(item.package_weight_g) if item.package_weight_g is not none else '-' }}</small>
+                  <small>上架 {{ item.listing_date or '-' }}</small>
+                </td>
+                <td>
+                  <strong>{{ item.rating or '-' }}</strong>
+                  <small>{{ item.review_count or '-' }}</small>
+                </td>
+                <td>
+                  <span>{{ item.competitor_category_tree or '-' }}</span>
+                  <small>{{ item.seller_name or '-' }}</small>
+                </td>
+                <td>
+                  <span>{{ item.source_platform }}</span>
+                  <small class="status status-{{ item.candidate_status }}">{{ item.candidate_status }}</small>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="9" class="empty">还没有真实选品结果。点击上方按钮创建采集任务。</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="history">
+        <div class="section-title">
+          <h2>任务历史</h2>
+        </div>
+        <div class="task-list">
+          {% for task in tasks[:8] %}
+          <article>
+            <div class="task-heading">
+              <strong>{{ task.integration_task_id }}</strong>
+              <span class="status status-{{ task.task_status }}">{{ task.task_status }}</span>
+            </div>
+            <p>{{ task.adapter_name }} · {{ task.created_at }}</p>
+            {% if task.response_payload %}
+            <small>
+              原始 {{ task.response_payload.raw_count or 0 }} /
+              抓取 {{ task.response_payload.fetched_count or 0 }} /
+              保存 {{ task.response_payload.saved_count or 0 }} /
+              筛掉 {{ task.response_payload.filtered_out_count or 0 }}
+            </small>
+            {% endif %}
+            {% if task.response_payload and task.response_payload.missing_field_counts %}
+            <small>缺字段：{{ task.response_payload.missing_field_counts }}</small>
+            {% endif %}
+            {% if task.error_message %}<small>{{ task.error_message }}</small>{% endif %}
+          </article>
+          {% else %}
+          <div class="empty">暂无任务历史</div>
+          {% endfor %}
+        </div>
+      </section>
+    </main>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>

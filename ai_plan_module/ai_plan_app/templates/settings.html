@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI定方案设置</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>AI定方案设置</h1>
+        <p>管理提示词版本与系统提示词，保存后会影响后续生成方案。</p>
+      </div>
+      <div class="topbar-actions">
+        <a class="nav-link" href="/">返回审核台</a>
+      </div>
+    </header>
+
+    <main class="settings-main">
+      <section class="panel prompt-panel">
+        <div class="section-title">
+          <h2>AI 提示词配置</h2>
+          <span id="promptUpdatedAt">更新时间：{{ prompt_config.updated_at }}</span>
+        </div>
+        <div class="prompt-toolbar">
+          <div>
+            <label for="promptVersionInput">提示词版本</label>
+            <input id="promptVersionInput" value="{{ prompt_config.prompt_version }}" />
+          </div>
+          <div>
+            <label for="operatorInput">操作人</label>
+            <input id="operatorInput" value="system" />
+          </div>
+          <div>
+            <label for="promptReasonInput">保存原因</label>
+            <input id="promptReasonInput" value="调整AI定方案提示词" />
+          </div>
+          <div class="action-cell">
+            <button class="secondary" id="loadPromptBtn" type="button">重新读取</button>
+            <div class="inline-status idle" id="loadPromptStatus" aria-live="polite">等待读取</div>
+          </div>
+          <div class="action-cell">
+            <button id="savePromptBtn" type="button">保存提示词</button>
+            <div class="inline-status idle" id="savePromptStatus" aria-live="polite">等待保存</div>
+          </div>
+        </div>
+        <textarea id="systemPromptInput" spellcheck="false">{{ prompt_config.system_prompt }}</textarea>
+      </section>
+    </main>
+
+    <script src="/static/settings.js"></script>
+  </body>
+</html>

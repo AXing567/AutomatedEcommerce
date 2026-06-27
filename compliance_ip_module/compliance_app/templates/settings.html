@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>合规/IP筛选设置</title>
+    <link rel="stylesheet" href="/static/styles.css?v=20260625-workbench-1" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="brand-block">
+        <span class="app-mark">IP</span>
+        <div>
+          <h1>设置</h1>
+          <p>维护合规/IP AI 筛选提示词</p>
+        </div>
+      </div>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="/">筛选工作台</a>
+        <a class="active" href="/settings">设置</a>
+        <a href="/docs" target="_blank" rel="noreferrer">API 接口文档</a>
+      </nav>
+      <div class="header-actions">
+        <button id="reloadPromptBtn" class="button secondary" type="button">重新读取</button>
+        <span id="statusText" class="status-pill">就绪</span>
+      </div>
+    </header>
+
+    <main class="workspace settings-workspace">
+      <section class="panel settings-panel">
+        <div class="panel-header">
+          <div>
+            <h2>AI 提示词</h2>
+            <p>用于批量和单个商品的合规/IP 风险筛选</p>
+          </div>
+          <span id="promptConfigMeta" class="muted">未读取</span>
+        </div>
+        <label class="field prompt-field" for="promptConfigInput">
+          系统提示词
+          <textarea id="promptConfigInput" rows="22" spellcheck="false"></textarea>
+        </label>
+        <div class="settings-actions">
+          <label class="field operator-field" for="operatorInput">
+            操作人
+            <input id="operatorInput" value="tester" />
+          </label>
+          <button id="savePromptBtn" class="button primary" type="button">保存提示词</button>
+        </div>
+      </section>
+
+      <pre id="jsonOutput" class="debug-output">{}</pre>
+    </main>
+
+    <script src="/static/settings.js?v=20260625-workbench-1"></script>
+  </body>
+</html>

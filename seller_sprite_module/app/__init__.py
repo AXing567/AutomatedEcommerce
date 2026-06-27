@@ -1,0 +1,1 @@
+"""SellerSprite collection module MVP."""
