@@ -16,6 +16,12 @@ const batchStatus = document.querySelector("#batchStatus");
 const candidateStatus = document.querySelector("#candidateStatus");
 const generateOneStatus = document.querySelector("#generateOneStatus");
 const generateBatchStatus = document.querySelector("#generateBatchStatus");
+const generateSelectedBtn = document.querySelector("#generateSelectedBtn");
+const generateSelectedStatus = document.querySelector("#generateSelectedStatus");
+const selectedCandidateSummary = document.querySelector("#selectedCandidateSummary");
+const selectAllCandidates = document.querySelector("#selectAllCandidates");
+const selectedCandidateIds = new Set();
+let candidateSelectionBusy = false;
 
 function setInlineStatus(element, state, text) {
   if (!element) return;
@@ -45,6 +51,57 @@ function setRowBusy(planId, isBusy) {
 function cssEscape(value) {
   if (window.CSS?.escape) return window.CSS.escape(value);
   return String(value).replace(/["\\]/g, "\\$&");
+}
+
+function visibleCandidateIds() {
+  return Array.from(candidateRows.querySelectorAll(".candidate-checkbox"))
+    .map((input) => input.dataset.candidateId)
+    .filter(Boolean);
+}
+
+function clearCandidateSelection() {
+  selectedCandidateIds.clear();
+  candidateRows.querySelectorAll(".candidate-checkbox").forEach((input) => {
+    input.checked = false;
+  });
+  updateSelectedCandidateUi();
+}
+
+function updateSelectedCandidateUi() {
+  const selectedCount = selectedCandidateIds.size;
+  const visibleIds = visibleCandidateIds();
+  const selectedVisibleCount = visibleIds.filter((candidateId) => selectedCandidateIds.has(candidateId)).length;
+
+  if (selectedCandidateSummary) {
+    selectedCandidateSummary.textContent = `已选择 ${formatInt(selectedCount)} 个候选品`;
+  }
+  if (generateSelectedBtn) {
+    generateSelectedBtn.disabled = candidateSelectionBusy || selectedCount === 0;
+  }
+  if (selectAllCandidates) {
+    selectAllCandidates.checked = visibleIds.length > 0 && selectedVisibleCount === visibleIds.length;
+    selectAllCandidates.indeterminate = selectedVisibleCount > 0 && selectedVisibleCount < visibleIds.length;
+    selectAllCandidates.disabled = candidateSelectionBusy || visibleIds.length === 0;
+  }
+}
+
+function setCandidateSelectionBusy(isBusy) {
+  candidateSelectionBusy = isBusy;
+  candidateRows.querySelectorAll(".candidate-checkbox").forEach((input) => {
+    input.disabled = isBusy;
+  });
+  updateSelectedCandidateUi();
+}
+
+function setCandidateRowStatus(candidateId, state, text) {
+  const status = candidateRows.querySelector(`[data-candidate-result="${cssEscape(candidateId)}"]`);
+  if (!status) return;
+  status.className = `candidate-row-status ${state}`;
+  status.textContent = text || "";
+}
+
+function clearCandidateRowStatuses(candidateIds = visibleCandidateIds()) {
+  candidateIds.forEach((candidateId) => setCandidateRowStatus(candidateId, "idle", ""));
 }
 
 async function api(path, options = {}) {
@@ -106,9 +163,12 @@ function selectBatch(batch) {
   batchIdInput.value = batch.batch_id;
   candidateIdInput.value = "";
   candidateRows.innerHTML = "";
+  clearCandidateSelection();
+  clearCandidateRowStatuses();
   candidateCount.textContent = `${formatInt(batch.candidate_count)} 个候选品，点击预览后读取`;
   hideCandidatePreview();
   setInlineStatus(candidateStatus, "idle", "等待预览");
+  setInlineStatus(generateSelectedStatus, "idle", "等待选择候选品");
   batchSummary.textContent = [
     batch.batch_id,
     batch.site_code,
@@ -182,7 +242,9 @@ function renderPlanRows(plans, total, batchId) {
       </td>
       <td>
         <strong>${escapeHtml(plan.our_listing_currency || "")} ${formatPrice(plan.our_listing_price)}</strong>
-        <small>${escapeHtml(plan.our_pcs_count || "-")}，竞品 ${escapeHtml(plan.competitor_pcs_count || "-")}</small>
+        <small>我们的数量 ${escapeHtml(plan.our_pcs_count || "-")}</small>
+        <small>竞品原价 ${escapeHtml(plan.competitor_original_currency || plan.source_asin_currency || "")} ${formatPrice(plan.competitor_original_price ?? plan.source_asin_price)}</small>
+        <small>竞品原数量 ${escapeHtml(plan.competitor_original_pcs_count || plan.source_asin_pcs_count || plan.competitor_pcs_count || "-")}</small>
       </td>
       <td>
         <strong>${escapeHtml(plan.sku_draft || "-")}</strong>
@@ -335,11 +397,16 @@ async function loadCandidates() {
       `/api/v1/upstream/candidates?batch_id=${encodeURIComponent(batchId)}&page=1&page_size=50&sort_by=id&sort_order=asc`
     );
     showCandidatePreview();
+    clearCandidateSelection();
+    clearCandidateRowStatuses();
     candidateCount.textContent = `共 ${formatInt(data.total)} 个，当前预览 ${formatInt(data.items.length)} 个`;
     candidateRows.innerHTML = data.items
       .map(
         (item) => `
-      <tr>
+      <tr data-candidate-row="${escapeAttr(item.candidate_id)}">
+        <td class="select-column">
+          <input class="candidate-checkbox" type="checkbox" data-candidate-id="${escapeAttr(item.candidate_id)}" aria-label="选择 ${escapeAttr(item.candidate_id)}" />
+        </td>
         <td>
           <div class="product">
             <img src="${escapeAttr(item.competitor_main_image_url || "/static/placeholder.svg")}" alt="" />
@@ -384,16 +451,33 @@ async function loadCandidates() {
           <button class="secondary" type="button" data-candidate-id="${escapeAttr(item.candidate_id)}">选择</button>
           <small>${escapeHtml(item.source_platform || "")}</small>
           <small class="status-pill compact">${escapeHtml(item.candidate_status || "")}</small>
+          <small class="candidate-row-status idle" data-candidate-result="${escapeAttr(item.candidate_id)}" aria-live="polite"></small>
         </td>
       </tr>`
       )
       .join("");
+    candidateRows.querySelectorAll(".candidate-checkbox").forEach((input) => {
+      input.addEventListener("change", () => {
+        const candidateId = input.dataset.candidateId;
+        if (!candidateId) return;
+        const row = input.closest("tr");
+        if (input.checked) {
+          selectedCandidateIds.add(candidateId);
+          row?.classList.add("selected-candidate-row");
+        } else {
+          selectedCandidateIds.delete(candidateId);
+          row?.classList.remove("selected-candidate-row");
+        }
+        updateSelectedCandidateUi();
+      });
+    });
     candidateRows.querySelectorAll("button[data-candidate-id]").forEach((button) => {
       button.addEventListener("click", () => {
         candidateIdInput.value = button.dataset.candidateId;
         setInlineStatus(candidateStatus, "success", `已选择 ${button.dataset.candidateId}`);
       });
     });
+    updateSelectedCandidateUi();
     setInlineStatus(candidateStatus, "success", "候选品读取完成");
   } catch (error) {
     setInlineStatus(candidateStatus, "error", error.message);
@@ -461,6 +545,65 @@ async function generateBatch() {
   }
 }
 
+async function generateSelectedCandidates() {
+  const batchId = batchIdInput.value.trim();
+  const candidateIds = Array.from(selectedCandidateIds);
+  if (!batchId) {
+    setInlineStatus(generateSelectedStatus, "error", "请先选择批次");
+    return;
+  }
+  if (!candidateIds.length) {
+    setInlineStatus(generateSelectedStatus, "error", "请先勾选候选品");
+    return;
+  }
+
+  setGenerating(true);
+  setCandidateSelectionBusy(true);
+  clearCandidateRowStatuses(candidateIds);
+  candidateIds.forEach((candidateId) => setCandidateRowStatus(candidateId, "loading", "等待 AI 生成"));
+  setInlineStatus(generateSelectedStatus, "loading", `AI 正在生成已选 ${formatInt(candidateIds.length)} 个候选品...`);
+  try {
+    const result = await api(`/api/v1/batches/${encodeURIComponent(batchId)}/generate-selected-plans`, {
+      method: "POST",
+      body: JSON.stringify({
+        candidate_ids: candidateIds,
+        operator: operatorInput.value || "system",
+        prompt_version: currentPromptVersion(),
+        adapter_mode: "auto",
+        regenerate: true,
+      }),
+    });
+    await loadProductPlans(batchId);
+
+    const errorByCandidate = new Map((result.errors || []).map((error) => [error.candidate_id, error]));
+    const planCountByCandidate = new Map();
+    (result.plans || []).forEach((plan) => {
+      const candidateId = plan.candidate_id;
+      if (!candidateId) return;
+      planCountByCandidate.set(candidateId, (planCountByCandidate.get(candidateId) || 0) + 1);
+    });
+    candidateIds.forEach((candidateId) => {
+      const error = errorByCandidate.get(candidateId);
+      if (error) {
+        setCandidateRowStatus(candidateId, "error", error.message || error.error_code || "生成失败");
+        return;
+      }
+      const createdCount = planCountByCandidate.get(candidateId) || 0;
+      setCandidateRowStatus(candidateId, createdCount ? "success" : "idle", createdCount ? `已生成 ${formatInt(createdCount)} 条方案` : "完成，未生成方案");
+    });
+
+    const failedCount = result.errors?.length || 0;
+    const summary = `完成：处理 ${formatInt(result.processed_count)}，创建 ${formatInt(result.created_count)}，失败 ${formatInt(failedCount)}`;
+    setInlineStatus(generateSelectedStatus, failedCount ? "error" : "success", summary);
+  } catch (error) {
+    candidateIds.forEach((candidateId) => setCandidateRowStatus(candidateId, "error", "批量生成失败"));
+    setInlineStatus(generateSelectedStatus, "error", error.message);
+  } finally {
+    setCandidateSelectionBusy(false);
+    setGenerating(false);
+  }
+}
+
 function showCandidatePreview() {
   candidatePreview.classList.remove("is-hidden");
   toggleCandidatesBtn.textContent = "收起预览";
@@ -499,6 +642,11 @@ function currentPromptVersion() {
 function setGenerating(isGenerating) {
   generateOneBtn.disabled = isGenerating;
   generateBatchBtn.disabled = isGenerating;
+  if (isGenerating) {
+    generateSelectedBtn.disabled = true;
+  } else {
+    updateSelectedCandidateUi();
+  }
 }
 
 function wait(ms) {
@@ -562,7 +710,10 @@ batchSelect.addEventListener("change", () => {
     batchSummary.textContent = "请选择批次";
     renderEmptyPlans("请选择批次");
     syncSelectedBatchUrl("");
+    candidateRows.innerHTML = "";
+    clearCandidateSelection();
     setInlineStatus(batchStatus, "idle", "请选择批次");
+    setInlineStatus(generateSelectedStatus, "idle", "等待选择候选品");
     return;
   }
   setInlineStatus(batchStatus, "loading", `正在切换 ${batch.batch_id}...`);
@@ -570,4 +721,21 @@ batchSelect.addEventListener("change", () => {
 });
 generateOneBtn.addEventListener("click", () => generateOne());
 generateBatchBtn.addEventListener("click", () => generateBatch());
+generateSelectedBtn.addEventListener("click", () => generateSelectedCandidates());
+selectAllCandidates.addEventListener("change", () => {
+  const checked = selectAllCandidates.checked;
+  candidateRows.querySelectorAll(".candidate-checkbox").forEach((input) => {
+    const candidateId = input.dataset.candidateId;
+    if (!candidateId) return;
+    input.checked = checked;
+    input.closest("tr")?.classList.toggle("selected-candidate-row", checked);
+    if (checked) {
+      selectedCandidateIds.add(candidateId);
+    } else {
+      selectedCandidateIds.delete(candidateId);
+    }
+  });
+  updateSelectedCandidateUi();
+  setInlineStatus(generateSelectedStatus, selectedCandidateIds.size ? "idle" : "idle", selectedCandidateIds.size ? `已选择 ${formatInt(selectedCandidateIds.size)} 个候选品` : "等待选择候选品");
+});
 loadBatches();

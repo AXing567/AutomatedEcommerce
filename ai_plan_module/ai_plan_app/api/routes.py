@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends
 
 from ai_plan_app.api.deps import get_db
 from ai_plan_app.core.responses import ok
-from ai_plan_app.core.schemas import GenerateBatchPlansRequest, GeneratePlansRequest, PatchPlanFieldsRequest, PlanActionRequest, RetryPlanRequest, SavePromptConfigRequest
+from ai_plan_app.core.schemas import GenerateBatchPlansRequest, GeneratePlansRequest, GenerateSelectedPlansRequest, PatchPlanFieldsRequest, PlanActionRequest, RetryPlanRequest, SavePromptConfigRequest
 from ai_plan_app.services import plans
 from ai_plan_app.services import prompts
 from ai_plan_app.services.repository import paginated_rows
@@ -107,6 +107,11 @@ def generate_plans_for_candidate(candidate_id: str, payload: GeneratePlansReques
 @router.post("/batches/{batch_id}/generate-plans")
 def generate_plans_for_batch(batch_id: str, payload: GenerateBatchPlansRequest, conn: Connection = Depends(get_db)) -> Any:
     return ok(plans.generate_plans_for_batch(conn, batch_id, payload), status_code=HTTPStatus.CREATED)
+
+
+@router.post("/batches/{batch_id}/generate-selected-plans")
+def generate_plans_for_selected_candidates(batch_id: str, payload: GenerateSelectedPlansRequest, conn: Connection = Depends(get_db)) -> Any:
+    return ok(plans.generate_plans_for_selected_candidates(conn, batch_id, payload), status_code=HTTPStatus.CREATED)
 
 
 @router.get("/product-plans")

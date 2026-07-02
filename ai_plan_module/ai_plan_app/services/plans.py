@@ -8,7 +8,7 @@ from typing import Any
 from ai_plan_app.core.database import encode_json
 from ai_plan_app.core.enums import ErrorCode, PlanStatus
 from ai_plan_app.core.errors import AppError
-from ai_plan_app.core.schemas import GenerateBatchPlansRequest, GeneratePlansRequest, PatchPlanFieldsRequest, PlanActionRequest, PlanOutput, RetryPlanRequest, UpstreamBatch, UpstreamCandidate
+from ai_plan_app.core.schemas import GenerateBatchPlansRequest, GeneratePlansRequest, GenerateSelectedPlansRequest, PatchPlanFieldsRequest, PlanActionRequest, PlanOutput, RetryPlanRequest, UpstreamBatch, UpstreamCandidate
 from ai_plan_app.core.settings import ai_plan_mode, seller_sprite_module_base_url
 from ai_plan_app.core.time import now_iso
 from ai_plan_app.services.adapter import OpenAICompatibleAIPlanAdapter, RuleMockAIPlanAdapter
@@ -97,6 +97,8 @@ def generate_plans_for_candidate(
     plans: list[dict[str, Any]] = []
     validation_errors: list[str] = []
     for plan in ai_result.output.plans:
+        if plans:
+            break
         plan = normalize_plan_identity(plan, candidate=candidate, batch=batch)
         try:
             validate_plan_output(plan)
@@ -169,6 +171,86 @@ def generate_plans_for_batch(
             break
         page += 1
     return {"batch_id": batch_id, "processed_count": seen, "created_count": len(created), "plans": created, "errors": errors}
+
+
+def generate_plans_for_selected_candidates(
+    conn: sqlite3.Connection,
+    batch_id: str,
+    payload: GenerateSelectedPlansRequest,
+    *,
+    upstream_client: SellerSpriteModuleClient | None = None,
+    adapter: Any | None = None,
+) -> dict[str, Any]:
+    upstream_client = upstream_client or SellerSpriteModuleClient()
+    prompt_config = get_prompt_config(conn, payload.prompt_version)
+    adapter = adapter or create_ai_plan_adapter(payload.adapter_mode, system_prompt_text=prompt_config["system_prompt"])
+    candidate_ids = dedupe_candidate_ids(payload.candidate_ids)
+    created: list[dict[str, Any]] = []
+    errors: list[dict[str, Any]] = []
+    processed_count = 0
+    for candidate_id in candidate_ids:
+        try:
+            candidate = upstream_client.get_candidate(candidate_id)
+            if candidate.batch_id != batch_id:
+                raise AppError(
+                    code=ErrorCode.VALIDATION_ERROR,
+                    message="候选品不属于当前批次",
+                    status_code=HTTPStatus.BAD_REQUEST,
+                    details={"batch_id": batch_id, "candidate_id": candidate_id, "candidate_batch_id": candidate.batch_id},
+                )
+            result = generate_plans_for_candidate(
+                conn,
+                candidate_id,
+                GeneratePlansRequest(
+                    operator=payload.operator,
+                    adapter_mode=payload.adapter_mode,
+                    prompt_version=payload.prompt_version,
+                    regenerate=payload.regenerate,
+                ),
+                upstream_client=PrefetchedCandidateClient(upstream_client, candidate),
+                adapter=adapter,
+            )
+            processed_count += 1
+            created.extend(result["plans"])
+            if result["validation_errors"]:
+                errors.append({"candidate_id": candidate_id, "error_code": ErrorCode.AI_OUTPUT_SCHEMA_INVALID, "message": "；".join(result["validation_errors"])})
+        except AppError as exc:
+            processed_count += 1
+            errors.append({"candidate_id": candidate_id, "error_code": exc.code, "message": exc.message, "details": exc.details or {}})
+    return {
+        "batch_id": batch_id,
+        "requested_count": len(candidate_ids),
+        "processed_count": processed_count,
+        "created_count": len(created),
+        "plans": created,
+        "errors": errors,
+    }
+
+
+def dedupe_candidate_ids(candidate_ids: list[str]) -> list[str]:
+    seen: set[str] = set()
+    unique: list[str] = []
+    for candidate_id in candidate_ids:
+        normalized = candidate_id.strip()
+        if normalized and normalized not in seen:
+            seen.add(normalized)
+            unique.append(normalized)
+    return unique
+
+
+class PrefetchedCandidateClient:
+    def __init__(self, upstream_client: SellerSpriteModuleClient, candidate: UpstreamCandidate) -> None:
+        self._upstream_client = upstream_client
+        self._candidate = candidate
+        self.base_url = upstream_client.base_url
+
+    def get_candidate(self, candidate_id: str) -> UpstreamCandidate:
+        if candidate_id == self._candidate.candidate_id:
+            return self._candidate
+        return self._upstream_client.get_candidate(candidate_id)
+
+    def get_batch(self, batch_id: str) -> UpstreamBatch:
+        return self._upstream_client.get_batch(batch_id)
 
 
 def create_ai_plan_adapter(adapter_mode: str | None = None, *, system_prompt_text: str | None = None) -> Any:
@@ -568,11 +650,18 @@ def _insert_product_plan(
 
 def product_plan_contract_view(plan: dict[str, Any]) -> dict[str, Any]:
     plan = dict(plan)
-    pcs_count = plan.get("competitor_pcs_count_snapshot")
     risk_note = plan.get("ai_risk_reason") or ""
     candidate_snapshot = plan.get("candidate_snapshot") or {}
     competitor_asin = candidate_snapshot.get("competitor_asin")
+    competitor_price = candidate_snapshot.get("competitor_price")
+    competitor_currency = candidate_snapshot.get("competitor_currency")
+    pcs_count = candidate_snapshot.get("competitor_pcs_count") or plan.get("competitor_pcs_count_snapshot")
     plan.setdefault("competitor_pcs_count", pcs_count)
+    plan.setdefault("competitor_original_pcs_count", pcs_count)
+    plan.setdefault("competitor_original_price", competitor_price)
+    plan.setdefault("competitor_original_currency", competitor_currency)
+    plan.setdefault("source_asin_price", competitor_price)
+    plan.setdefault("source_asin_currency", competitor_currency)
     plan.setdefault("source_asin_pcs_count", pcs_count)
     plan.setdefault("competitor_asin", competitor_asin)
     plan.setdefault("source_asin", competitor_asin)

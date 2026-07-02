@@ -71,11 +71,17 @@ class MockSellerSpriteAdapter:
                     competitor_currency="AUD" if site_code.upper() == "AU" else "USD",
                     competitor_bullet_points=["mock bullet one", "mock bullet two"],
                     competitor_pcs_count="1pc",
+                    competitor_length_cm=10 + index,
+                    competitor_width_cm=5,
+                    competitor_height_cm=2,
                     monthly_sales=900 - index * 17,
                     monthly_sales_growth_rate=6,
                     monthly_revenue=12000 - index * 113,
                     variation_count=(index % 5) + 1,
                     package_weight_g=80 + index * 3,
+                    package_length_cm=12 + index,
+                    package_width_cm=6,
+                    package_height_cm=3,
                     package_size_tier="small_standard",
                     review_count=80 + index * 3,
                     rating=4.6,
@@ -456,6 +462,10 @@ def candidate_from_sellersprite_row(row: dict[str, Any], *, site_code: str, cate
         "sizeTier",
         "size_tier",
     )
+    product_dimensions = parse_dimensions_cm(first_text(row, "dimensions", "dimensionsTag", "dimension", "productDimensions"))
+    package_dimensions = parse_dimensions_cm(
+        first_text(row, "pkgDimensions", "pkgDimensionsTag", "packageDimensions", "packageDimension", "pkgDimension")
+    )
     review_count = first_int(row, "reviews", "reviewCount", "ratings_total", "ratingsTotal")
     rating = first_number(row, "rating", "ratings", "star")
     brand = first_text(row, "brand", "brandName")
@@ -489,11 +499,17 @@ def candidate_from_sellersprite_row(row: dict[str, Any], *, site_code: str, cate
         competitor_category_tree=category.get("label") or first_text(row, "nodeLabelPath", "nodeLabelPathLocale", "categoryPath", "category"),
         competitor_price=price,
         competitor_currency=currency_from_sellersprite_row(row, market_code=market_code),
+        competitor_length_cm=product_dimensions[0],
+        competitor_width_cm=product_dimensions[1],
+        competitor_height_cm=product_dimensions[2],
         monthly_sales=monthly_sales,
         monthly_sales_growth_rate=monthly_sales_growth_rate,
         monthly_revenue=monthly_revenue,
         variation_count=variation_count,
         package_weight_g=package_weight_g,
+        package_length_cm=package_dimensions[0],
+        package_width_cm=package_dimensions[1],
+        package_height_cm=package_dimensions[2],
         package_size_tier=normalize_package_size_tier(package_size_tier),
         review_count=review_count,
         rating=rating,
@@ -847,6 +863,32 @@ def first_weight_grams(row: dict[str, Any], *keys: str) -> float | None:
         if number is not None:
             return number
     return None
+
+
+def parse_dimensions_cm(value: str | None) -> tuple[float | None, float | None, float | None]:
+    if not value:
+        return (None, None, None)
+    text = value.strip().lower().replace(",", "")
+    numbers = [float(match.group(0)) for match in re.finditer(r"-?\d+(?:\.\d+)?", text)]
+    if not numbers:
+        return (None, None, None)
+    multiplier = dimension_unit_to_cm_multiplier(text)
+    values = [round(number * multiplier, 4) for number in numbers[:3]]
+    while len(values) < 3:
+        values.append(None)
+    return (values[0], values[1], values[2])
+
+
+def dimension_unit_to_cm_multiplier(text: str) -> float:
+    if re.search(r"\bmm\b", text) or "毫米" in text:
+        return 0.1
+    if re.search(r"\bcm\b", text) or "厘米" in text:
+        return 1
+    if re.search(r"\bm\b", text) or "米" in text:
+        return 100
+    if '"' in text or "inch" in text or re.search(r"\bin\b", text):
+        return 2.54
+    return 1
 
 
 def parse_weight_grams(value: str) -> float | None:

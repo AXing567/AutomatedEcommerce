@@ -207,7 +207,8 @@ button.compact-action {
 }
 
 .inline-status,
-.row-status {
+.row-status,
+.candidate-row-status {
   min-height: 24px;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -218,28 +219,32 @@ button.compact-action {
 }
 
 .inline-status.loading,
-.row-status.loading {
+.row-status.loading,
+.candidate-row-status.loading {
   border-color: #bfdbfe;
   background: #eff6ff;
   color: #1d4ed8;
 }
 
 .inline-status.success,
-.row-status.success {
+.row-status.success,
+.candidate-row-status.success {
   border-color: #bbf7d0;
   background: var(--green-soft);
   color: var(--green);
 }
 
 .inline-status.error,
-.row-status.error {
+.row-status.error,
+.candidate-row-status.error {
   border-color: #fecaca;
   background: var(--red-soft);
   color: var(--red);
 }
 
 .inline-status.loading::before,
-.row-status.loading::before {
+.row-status.loading::before,
+.candidate-row-status.loading::before {
   content: "";
   display: inline-block;
   width: 8px;
@@ -256,7 +261,8 @@ button.compact-action {
   min-width: 210px;
 }
 
-.row-status:empty {
+.row-status:empty,
+.candidate-row-status:empty {
   border-color: transparent;
   background: transparent;
 }
@@ -311,6 +317,28 @@ textarea {
   font-size: 12px;
 }
 
+.candidate-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.selection-summary {
+  min-height: 32px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  padding: 7px 9px;
+  background: var(--muted-soft);
+  color: #475569;
+  font-size: 12px;
+}
+
+.inline-action-cell {
+  min-width: 230px;
+}
+
 .table-wrap {
   overflow: auto;
   border: 1px solid var(--line-soft);
@@ -324,7 +352,7 @@ table {
 }
 
 .candidate-table {
-  min-width: 1360px;
+  min-width: 1420px;
 }
 
 .plan-table {
@@ -355,6 +383,26 @@ th {
 
 tbody tr:hover {
   background: #fbfdff;
+}
+
+.selected-candidate-row {
+  background: #eff6ff;
+}
+
+.selected-candidate-row:hover {
+  background: #eaf3ff;
+}
+
+.select-column {
+  width: 44px;
+  text-align: center;
+}
+
+.select-column input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  padding: 0;
 }
 
 td img {

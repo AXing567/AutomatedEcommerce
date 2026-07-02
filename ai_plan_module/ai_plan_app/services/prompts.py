@@ -35,7 +35,18 @@ def get_prompt_config(conn: sqlite3.Connection, prompt_version: str = PROMPT_VER
         return get_prompt_config(conn, PROMPT_VERSION)
     if row is None:
         raise RuntimeError("default prompt config was not created")
-    return dict(row)
+    prompt = dict(row)
+    if prompt_version == PROMPT_VERSION:
+        repaired = enforce_single_plan_prompt(prompt["system_prompt"])
+        if repaired != prompt["system_prompt"]:
+            now = now_iso()
+            conn.execute(
+                "UPDATE prompt_configs SET system_prompt = ?, updated_at = ? WHERE prompt_version = ?",
+                (repaired, now, prompt_version),
+            )
+            prompt["system_prompt"] = repaired
+            prompt["updated_at"] = now
+    return prompt
 
 
 def list_prompt_configs(conn: sqlite3.Connection) -> list[dict[str, Any]]:
@@ -54,6 +65,8 @@ def save_prompt_config(
 ) -> dict[str, Any]:
     prompt_version = prompt_version.strip()
     system_prompt = repair_prompt_mojibake(system_prompt).strip()
+    if prompt_version == PROMPT_VERSION:
+        system_prompt = enforce_single_plan_prompt(system_prompt)
     if not prompt_version:
         raise ValueError("prompt_version is required")
     if not system_prompt:
@@ -108,6 +121,21 @@ def repair_prompt_mojibake(text: str) -> str:
         if _readability_score(candidate) <= _readability_score(repaired):
             break
         repaired = candidate
+    return repaired
+
+
+def enforce_single_plan_prompt(text: str) -> str:
+    replacements = {
+        "任务：根据真实候选品和批次信息生成0到多条ProductPlan。": "任务：根据真实候选品和批次信息生成0到1条ProductPlan。",
+        "4. 如果竞品是多pcs，优先输出1pc和2pcs方案。": "4. 每个候选品最多输出1条方案。竞品是多pcs时，默认优先输出1pc方案；只有你认为2pcs明显更适合时才输出2pcs，但不能同时输出1pc和2pcs。",
+        "4. 如果竞品是多pcs，优先输出1pc方案。": "4. 每个候选品最多输出1条方案。竞品是多pcs时，默认优先输出1pc方案；只有你认为2pcs明显更适合时才输出2pcs，但不能同时输出1pc和2pcs。",
+        "4. plans中每个对象只能包含下方示例里的字段名。": "4. plans数组最多包含1个对象；如果不推荐该候选品，plans返回空数组并填写reject_reason。\n5. plans中每个对象只能包含下方示例里的字段名。",
+    }
+    repaired = text
+    for old, new in replacements.items():
+        repaired = repaired.replace(old, new)
+    if "plans数组最多包含1个对象" not in repaired:
+        repaired = repaired.rstrip() + "\n\n硬性限制：plans数组最多包含1个对象；同一个候选品不要同时输出多个pcs或多个属性变体方案。"
     return repaired
 
 

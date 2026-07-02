@@ -114,6 +114,39 @@ def test_manual_import_is_idempotent_by_batch_and_asin(client: TestClient) -> No
     assert len(candidates) == 1
 
 
+def test_manual_import_derives_dimensions_from_raw_payload(client: TestClient) -> None:
+    batch = _create_batch(client)
+    imported = _data(
+        client.post(
+            "/api/v1/candidates/import",
+            json={
+                "batch_id": batch["batch_id"],
+                "candidates": [
+                    {
+                        "competitor_asin": "B0DIMRAW",
+                        "competitor_url": "https://www.amazon.com/dp/B0DIMRAW",
+                        "competitor_title": "Dimension Raw Product",
+                        "competitor_main_image_url": "https://example.com/dim.jpg",
+                        "raw_payload": {
+                            "dimensions": '18"L x 12"W',
+                            "pkgDimensions": "11.8 x 9.1 x 0.4 inches",
+                        },
+                    }
+                ],
+            },
+        )
+    )[0]
+
+    detail = _data(client.get(f"/api/v1/candidates/{imported['candidate_id']}"))
+
+    assert detail["competitor_length_cm"] == pytest.approx(45.72)
+    assert detail["competitor_width_cm"] == pytest.approx(30.48)
+    assert detail["competitor_height_cm"] is None
+    assert detail["package_length_cm"] == pytest.approx(29.972)
+    assert detail["package_width_cm"] == pytest.approx(23.114)
+    assert detail["package_height_cm"] == pytest.approx(1.016)
+
+
 def test_frontend_home_renders_selection_module(client: TestClient) -> None:
     response = client.get("/")
 
@@ -403,6 +436,26 @@ def test_sellersprite_row_maps_growth_fields() -> None:
     assert candidate.competitor_bsr_rank == 90000
     assert candidate.competitor_bsr_growth_value == 160
     assert candidate.competitor_bsr_growth_rate == pytest.approx(2.5)
+
+
+def test_sellersprite_row_maps_product_and_package_dimensions() -> None:
+    candidate = candidate_from_sellersprite_row(
+        {
+            "asin": "B0DIMENSION",
+            "title": "Dimension Product",
+            "dimensions": "7.24 x 2.87 x 0.31 inches",
+            "pkgDimensions": "7.2 x 2.9 x 0.3 inches",
+        },
+        site_code="US",
+        category={},
+    )
+
+    assert candidate.competitor_length_cm == pytest.approx(18.3896)
+    assert candidate.competitor_width_cm == pytest.approx(7.2898)
+    assert candidate.competitor_height_cm == pytest.approx(0.7874)
+    assert candidate.package_length_cm == pytest.approx(18.288)
+    assert candidate.package_width_cm == pytest.approx(7.366)
+    assert candidate.package_height_cm == pytest.approx(0.762)
 
 
 def test_sellersprite_row_currency_uses_market_not_user_site() -> None:

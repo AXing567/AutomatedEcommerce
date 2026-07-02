@@ -582,8 +582,11 @@ def _upsert_candidate(conn: sqlite3.Connection, *, batch: dict[str, Any], item: 
                 competitor_brand = ?, competitor_bsr_rank = ?, competitor_bsr_growth_value = ?,
                 competitor_bsr_growth_rate = ?, competitor_category_tree = ?, competitor_price = ?,
                 competitor_currency = ?, competitor_bullet_points = ?, competitor_pcs_count = ?,
+                competitor_length_cm = ?, competitor_width_cm = ?, competitor_height_cm = ?,
                 monthly_sales = ?, monthly_sales_growth_rate = ?, monthly_revenue = ?,
-                variation_count = ?, package_weight_g = ?, package_size_tier = ?,
+                variation_count = ?, package_weight_g = ?,
+                package_length_cm = ?, package_width_cm = ?, package_height_cm = ?,
+                package_size_tier = ?,
                 review_count = ?, rating = ?, seller_name = ?, seller_location = ?,
                 fulfillment_type = ?, listing_date = ?, raw_payload = ?,
                 source_platform = ?, data_collected_at = ?, candidate_status = ?, updated_at = ?
@@ -603,13 +606,16 @@ def _upsert_candidate(conn: sqlite3.Connection, *, batch: dict[str, Any], item: 
                 competitor_bsr_rank, competitor_bsr_growth_value,
                 competitor_bsr_growth_rate, competitor_category_tree, competitor_price,
                 competitor_currency, competitor_bullet_points, competitor_pcs_count,
+                competitor_length_cm, competitor_width_cm, competitor_height_cm,
                 monthly_sales, monthly_sales_growth_rate, monthly_revenue,
-                variation_count, package_weight_g, package_size_tier,
+                variation_count, package_weight_g,
+                package_length_cm, package_width_cm, package_height_cm,
+                package_size_tier,
                 review_count, rating, seller_name, seller_location,
                 fulfillment_type, listing_date, raw_payload,
                 source_platform, data_collected_at, candidate_status, created_at, updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (candidate_id, batch["batch_id"], item.competitor_asin)
             + _candidate_values(item, candidate_status, now)[:-1]
@@ -669,11 +675,17 @@ def _candidate_values(item: CandidateInput, candidate_status: CandidateStatus, n
         item.competitor_currency,
         encode_json(item.competitor_bullet_points),
         item.competitor_pcs_count,
+        item.competitor_length_cm,
+        item.competitor_width_cm,
+        item.competitor_height_cm,
         item.monthly_sales,
         item.monthly_sales_growth_rate,
         item.monthly_revenue,
         item.variation_count,
         item.package_weight_g,
+        item.package_length_cm,
+        item.package_width_cm,
+        item.package_height_cm,
         item.package_size_tier,
         item.review_count,
         item.rating,

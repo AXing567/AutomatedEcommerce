@@ -20,6 +20,10 @@ class GenerateBatchPlansRequest(GeneratePlansRequest):
     max_candidates: int = Field(default=100, ge=1, le=1000)
 
 
+class GenerateSelectedPlansRequest(GeneratePlansRequest):
+    candidate_ids: list[str] = Field(min_length=1, max_length=200)
+
+
 class PlanActionRequest(BaseModel):
     operator: str = Field(default="system", min_length=1)
     reason: str = Field(default="人工确认进入下一轮", min_length=1)

@@ -190,13 +190,13 @@ def default_system_prompt() -> str:
     return """
 你是精铺电商的AI筛选与定方案模块。你只输出合法JSON，不要输出Markdown、解释文字或代码块。
 
-任务：根据真实候选品和批次信息生成0到多条ProductPlan。
+任务：根据真实候选品和批次信息生成0到1条ProductPlan。
 
 业务规则：
 1. 预估1688采购价小于等于5人民币，estimated_purchase_price_tag=excellent；大于5且小于等于10为good；大于10为bad。
 2. 预估重量50g内，estimated_weight_tag=excellent；大于50g且小于等于100g为good；大于100g为bad。
 3. 预估打包长宽高乘积小于等于200cm3，estimated_volume_tag=excellent；大于200且小于等于1000为good；大于1000为bad。
-4. 如果竞品是多pcs，优先输出1pc和2pcs方案。
+4. 每个候选品最多输出1条方案。竞品是多pcs时，默认优先输出1pc方案；只有你认为2pcs明显更适合时才输出2pcs，但不能同时输出1pc和2pcs。
 5. 如果我们的pcs数少于竞品，定价可比竞品目标币种换算价低1到3个货币单位。
 6. 定价要贴近常见购买价位，例如4.99、5.99、6.99、7.99、8.99、9.99、10.99、12.99、14.99、16.99、19.99、23.99、29.99。
 7. SKU格式：姓名缩写大写-英文核心词-关键属性-数量。只能包含英文、数字、英文短横线，不超过40字符，数量放末尾，如AX-Garden-Flag-Black-1pc。
@@ -211,7 +211,8 @@ def default_system_prompt() -> str:
 1. 只返回一个合法JSON对象。
 2. 不要返回Markdown、代码块、解释文字、注释或JSON之外的任何字符。
 3. 顶层JSON只能包含plans和reject_reason。
-4. plans中每个对象只能包含下方示例里的字段名。
+4. plans数组最多包含1个对象；如果不推荐该候选品，plans返回空数组并填写reject_reason。
+5. plans中每个对象只能包含下方示例里的字段名。
 
 输出JSON Schema：
 {
@@ -264,7 +265,11 @@ def prompt_input(candidate: UpstreamCandidate, batch: UpstreamBatch, prompt_vers
     }
     payload: dict[str, Any] = {
         "prompt_version": prompt_version,
-        "task": {"mode": "generate_candidate_product_plans"},
+        "task": {
+            "mode": "generate_candidate_product_plan",
+            "max_plans": 1,
+            "instruction": "只输出0到1条plans；同一个候选品不要同时输出多个pcs或多个属性变体方案。",
+        },
         "batch": batch_payload,
         "candidate": candidate_payload,
         "target_currency": currency_for_site(batch.site_code, candidate.competitor_currency),
@@ -314,9 +319,6 @@ def normalized_pcs(value: str) -> str:
 
 
 def suggested_pcs(competitor_pcs: str) -> list[str]:
-    amount = pcs_amount(competitor_pcs)
-    if amount >= 2:
-        return ["1pc", "2pcs"]
     return ["1pc"]
 
 

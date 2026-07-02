@@ -105,10 +105,10 @@ class WrongRetryPcsAdapter(RuleMockAIPlanAdapter):
         output = AIPlanOutput(
             plans=[
                 PlanOutput(
-                    our_pcs_count="1pc",
+                    our_pcs_count="2pcs",
                     our_listing_price=8.99,
                     our_listing_currency="USD",
-                    sku_draft="AX-Retry-Wrong-1pc",
+                    sku_draft="AX-Retry-Wrong-2pcs",
                     product_name_draft="闃挎槦-閲嶈瘯閿欒-1pc",
                     estimated_purchase_price_tag="excellent",
                     estimated_weight_tag="excellent",
@@ -133,6 +133,35 @@ class SingularPcsChineseNameAdapter(RuleMockAIPlanAdapter):
                     estimated_weight_tag="excellent",
                     estimated_volume_tag="good",
                 )
+            ]
+        )
+        return AIPlanResult(output=output, raw_output={"plans": [plan.model_dump() for plan in output.plans]})
+
+
+class MultiplePlansAdapter(RuleMockAIPlanAdapter):
+    def generate_plans(self, *, candidate: UpstreamCandidate, batch: UpstreamBatch, prompt_version: str = "test") -> AIPlanResult:
+        output = AIPlanOutput(
+            plans=[
+                PlanOutput(
+                    our_pcs_count="1pc",
+                    our_listing_price=9.99,
+                    our_listing_currency="USD",
+                    sku_draft="AX-Garden-Flag-1pc",
+                    product_name_draft="阿星-花园旗-1pc",
+                    estimated_purchase_price_tag="excellent",
+                    estimated_weight_tag="excellent",
+                    estimated_volume_tag="good",
+                ),
+                PlanOutput(
+                    our_pcs_count="2pcs",
+                    our_listing_price=14.99,
+                    our_listing_currency="USD",
+                    sku_draft="AX-Garden-Flag-2pcs",
+                    product_name_draft="阿星-花园旗-2pcs",
+                    estimated_purchase_price_tag="excellent",
+                    estimated_weight_tag="excellent",
+                    estimated_volume_tag="good",
+                ),
             ]
         )
         return AIPlanResult(output=output, raw_output={"plans": [plan.model_dump() for plan in output.plans]})
@@ -169,13 +198,18 @@ def test_generate_plans_from_real_candidate_shape(database_url: str) -> None:
         conn.commit()
 
     assert result["candidate_id"] == "CAN_TEST_001"
-    assert len(result["plans"]) >= 1
+    assert len(result["plans"]) == 1
     assert result["plans"][0]["plan_id"].startswith("PLAN_")
     assert result["plans"][0]["candidate_snapshot"]["competitor_asin"] == "B0REALTEST"
     assert result["plans"][0]["competitor_asin"] == "B0REALTEST"
     assert result["plans"][0]["plan_status"] in {"ai_passed", "ai_rejected"}
-    assert "competitor_pcs_count" in result["plans"][0]
-    assert "source_asin_pcs_count" in result["plans"][0]
+    assert result["plans"][0]["competitor_original_price"] == 12.99
+    assert result["plans"][0]["competitor_original_currency"] == "USD"
+    assert result["plans"][0]["competitor_original_pcs_count"] == "2pcs"
+    assert result["plans"][0]["competitor_pcs_count"] == "2pcs"
+    assert result["plans"][0]["source_asin_price"] == 12.99
+    assert result["plans"][0]["source_asin_currency"] == "USD"
+    assert result["plans"][0]["source_asin_pcs_count"] == "2pcs"
     assert "ai_recommend_reason" in result["plans"][0]
     assert "ai_risk_note" in result["plans"][0]
 
@@ -245,6 +279,27 @@ def test_product_name_keeps_chinese_core_when_normalizing_pcs_suffix(database_ur
     assert "Graphene" not in plan["product_name_draft"]
 
 
+def test_generate_candidate_persists_only_one_plan_when_ai_returns_multiple(database_url: str) -> None:
+    from ai_plan_app.core.database import get_connection, init_db
+    from ai_plan_app.core.schemas import GeneratePlansRequest
+
+    init_db(database_url)
+    with get_connection(database_url) as conn:
+        result = generate_plans_for_candidate(
+            conn,
+            "CAN_TEST_001",
+            GeneratePlansRequest(operator="tester", adapter_mode="rule_mock"),
+            upstream_client=FakeUpstreamClient(),
+            adapter=MultiplePlansAdapter(),
+        )
+        saved_count = conn.execute("SELECT COUNT(*) AS total FROM product_plans").fetchone()["total"]
+        conn.commit()
+
+    assert len(result["plans"]) == 1
+    assert result["plans"][0]["our_pcs_count"] == "1pc"
+    assert saved_count == 1
+
+
 def test_retry_plan_keeps_source_plan_pcs(database_url: str) -> None:
     from ai_plan_app.core.database import get_connection, init_db
     from ai_plan_app.core.schemas import GeneratePlansRequest, RetryPlanRequest
@@ -259,13 +314,13 @@ def test_retry_plan_keeps_source_plan_pcs(database_url: str) -> None:
             GeneratePlansRequest(operator="tester", adapter_mode="rule_mock"),
             upstream_client=upstream_client,
         )
-        source_plan = next(plan for plan in initial["plans"] if plan["our_pcs_count"] == "2pcs")
+        source_plan = initial["plans"][0]
         retried = retry_product_plan(conn, source_plan["plan_id"], RetryPlanRequest(operator="tester", adapter_mode="rule_mock"), upstream_client=upstream_client)
         conn.commit()
 
     assert retried["retried_plan_id"] == source_plan["plan_id"]
     assert len(retried["plans"]) == 1
-    assert retried["plans"][0]["our_pcs_count"] == "2pcs"
+    assert retried["plans"][0]["our_pcs_count"] == source_plan["our_pcs_count"]
 
 
 def test_retry_plan_rejects_ai_output_with_different_pcs(database_url: str) -> None:
@@ -282,7 +337,7 @@ def test_retry_plan_rejects_ai_output_with_different_pcs(database_url: str) -> N
             GeneratePlansRequest(operator="tester", adapter_mode="rule_mock"),
             upstream_client=upstream_client,
         )
-        source_plan = next(plan for plan in initial["plans"] if plan["our_pcs_count"] == "2pcs")
+        source_plan = initial["plans"][0]
         with pytest.raises(AppError) as exc_info:
             retry_product_plan(
                 conn,
@@ -296,7 +351,7 @@ def test_retry_plan_rejects_ai_output_with_different_pcs(database_url: str) -> N
 
     assert exc_info.value.message == "重试未生成与原方案一致的有效结果"
     assert "重试结果数量不一致" in exc_info.value.details["validation_errors"][0]
-    assert plan_count == 2
+    assert plan_count == 1
 
 
 def test_openai_adapter_uses_json_mode_by_default() -> None:
@@ -306,6 +361,8 @@ def test_openai_adapter_uses_json_mode_by_default() -> None:
 
     assert adapter.captured_payload is not None
     assert adapter.captured_payload["response_format"] == {"type": "json_object"}
+    user_content = adapter.captured_payload["messages"][1]["content"]
+    assert '"max_plans": 1' in user_content
 
 
 def test_ai_output_rejects_extra_fields() -> None:

@@ -35,11 +35,17 @@ class CandidateInput(BaseModel):
     competitor_currency: str | None = None
     competitor_bullet_points: list[str] = Field(default_factory=list)
     competitor_pcs_count: str | None = None
+    competitor_length_cm: float | None = None
+    competitor_width_cm: float | None = None
+    competitor_height_cm: float | None = None
     monthly_sales: int | None = None
     monthly_sales_growth_rate: float | None = None
     monthly_revenue: float | None = None
     variation_count: int | None = None
     package_weight_g: float | None = None
+    package_length_cm: float | None = None
+    package_width_cm: float | None = None
+    package_height_cm: float | None = None
     package_size_tier: str | None = None
     review_count: int | None = None
     rating: float | None = None

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -76,6 +77,7 @@ def row_to_dict(row: sqlite3.Row | None) -> dict[str, Any] | None:
     for key in ("selection_criteria", "competitor_bullet_points", "request_payload", "response_payload", "raw_payload"):
         if key in data:
             data[key] = decode_json(data[key], [] if key == "competitor_bullet_points" else {})
+    hydrate_candidate_dimensions(data)
     return data
 
 
@@ -122,11 +124,17 @@ def init_db(database_url: str | None = None) -> None:
                 competitor_currency TEXT,
                 competitor_bullet_points TEXT NOT NULL DEFAULT '[]',
                 competitor_pcs_count TEXT,
+                competitor_length_cm REAL,
+                competitor_width_cm REAL,
+                competitor_height_cm REAL,
                 monthly_sales INTEGER,
                 monthly_sales_growth_rate REAL,
                 monthly_revenue REAL,
                 variation_count INTEGER,
                 package_weight_g REAL,
+                package_length_cm REAL,
+                package_width_cm REAL,
+                package_height_cm REAL,
                 package_size_tier TEXT,
                 review_count INTEGER,
                 rating REAL,
@@ -208,6 +216,12 @@ def init_db(database_url: str | None = None) -> None:
         _ensure_column(conn, "candidates", "monthly_revenue", "REAL")
         _ensure_column(conn, "candidates", "variation_count", "INTEGER")
         _ensure_column(conn, "candidates", "package_weight_g", "REAL")
+        _ensure_column(conn, "candidates", "competitor_length_cm", "REAL")
+        _ensure_column(conn, "candidates", "competitor_width_cm", "REAL")
+        _ensure_column(conn, "candidates", "competitor_height_cm", "REAL")
+        _ensure_column(conn, "candidates", "package_length_cm", "REAL")
+        _ensure_column(conn, "candidates", "package_width_cm", "REAL")
+        _ensure_column(conn, "candidates", "package_height_cm", "REAL")
         _ensure_column(conn, "candidates", "package_size_tier", "TEXT")
         _ensure_column(conn, "candidates", "review_count", "INTEGER")
         _ensure_column(conn, "candidates", "rating", "REAL")
@@ -240,3 +254,55 @@ def _normalize_legacy_statuses(conn: sqlite3.Connection) -> None:
     conn.execute("UPDATE integration_tasks SET task_status = 'queued' WHERE task_status = 'pending'")
     conn.execute("UPDATE integration_tasks SET task_status = 'running' WHERE task_status = 'retrying'")
     conn.execute("UPDATE batches SET batch_status = 'collected' WHERE batch_status = 'screening'")
+
+
+def hydrate_candidate_dimensions(data: dict[str, Any]) -> None:
+    raw_payload = data.get("raw_payload")
+    if not isinstance(raw_payload, dict):
+        return
+    product_dimensions = _parse_dimensions_cm(
+        _first_text(raw_payload, "dimensions", "dimensionsTag", "dimension", "productDimensions")
+    )
+    package_dimensions = _parse_dimensions_cm(
+        _first_text(raw_payload, "pkgDimensions", "pkgDimensionsTag", "packageDimensions", "packageDimension", "pkgDimension")
+    )
+    for key, value in zip(("competitor_length_cm", "competitor_width_cm", "competitor_height_cm"), product_dimensions, strict=True):
+        if data.get(key) is None and value is not None:
+            data[key] = value
+    for key, value in zip(("package_length_cm", "package_width_cm", "package_height_cm"), package_dimensions, strict=True):
+        if data.get(key) is None and value is not None:
+            data[key] = value
+
+
+def _first_text(raw_payload: dict[str, Any], *keys: str) -> str | None:
+    for key in keys:
+        value = raw_payload.get(key)
+        if value not in (None, ""):
+            return str(value)
+    return None
+
+
+def _parse_dimensions_cm(value: str | None) -> tuple[float | None, float | None, float | None]:
+    if not value:
+        return (None, None, None)
+    text = value.strip().lower().replace(",", "")
+    numbers = [float(match.group(0)) for match in re.finditer(r"-?\d+(?:\.\d+)?", text)]
+    if not numbers:
+        return (None, None, None)
+    multiplier = _dimension_unit_to_cm_multiplier(text)
+    values = [round(number * multiplier, 4) for number in numbers[:3]]
+    while len(values) < 3:
+        values.append(None)
+    return (values[0], values[1], values[2])
+
+
+def _dimension_unit_to_cm_multiplier(text: str) -> float:
+    if re.search(r"\bmm\b", text) or "毫米" in text:
+        return 0.1
+    if re.search(r"\bcm\b", text) or "厘米" in text:
+        return 1
+    if re.search(r"\bm\b", text) or "米" in text:
+        return 100
+    if '"' in text or "inch" in text or re.search(r"\bin\b", text):
+        return 2.54
+    return 1

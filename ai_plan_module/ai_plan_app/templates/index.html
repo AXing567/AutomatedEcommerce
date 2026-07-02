@@ -59,10 +59,18 @@
             <h2>上游真实候选品预览</h2>
             <span id="candidateCount">未读取</span>
           </div>
+          <div class="candidate-toolbar">
+            <div class="selection-summary" id="selectedCandidateSummary">已选择 0 个候选品</div>
+            <div class="action-cell inline-action-cell">
+              <button class="secondary" id="generateSelectedBtn" type="button" disabled>批量生成已选候选品</button>
+              <div class="inline-status idle" id="generateSelectedStatus" aria-live="polite">等待选择候选品</div>
+            </div>
+          </div>
           <div class="table-wrap">
             <table class="candidate-table">
               <thead>
                 <tr>
+                  <th class="select-column"><input id="selectAllCandidates" type="checkbox" aria-label="选择当前页候选品" /></th>
                   <th>产品</th>
                   <th>价格</th>
                   <th>销量</th>
@@ -91,7 +99,7 @@
               <thead>
                 <tr>
                   <th>方案</th>
-                  <th>我们的定价</th>
+                  <th>定价对比</th>
                   <th>SKU / 品名</th>
                   <th>标签</th>
                   <th>推荐 / 风险</th>
@@ -107,7 +115,12 @@
                     <small>ASIN {{ plan.competitor_asin or "-" }}</small>
                     <small>{{ plan.candidate_id }}</small>
                   </td>
-                  <td>{{ plan.our_listing_currency }} {{ "%.2f"|format(plan.our_listing_price) }} / {{ plan.our_pcs_count }}</td>
+                  <td>
+                    <strong>{{ plan.our_listing_currency }} {{ "%.2f"|format(plan.our_listing_price) }}</strong>
+                    <small>我们的数量 {{ plan.our_pcs_count or "-" }}</small>
+                    <small>竞品原价 {{ plan.competitor_original_currency or plan.source_asin_currency or "" }} {{ plan.competitor_original_price or plan.source_asin_price or "-" }}</small>
+                    <small>竞品原数量 {{ plan.competitor_original_pcs_count or plan.source_asin_pcs_count or plan.competitor_pcs_count or "-" }}</small>
+                  </td>
                   <td>
                     <strong>{{ plan.sku_draft }}</strong>
                     <small>{{ plan.product_name_draft }}</small>

@@ -414,6 +414,12 @@
                 <td>
                   <strong>变体 {{ item.variation_count if item.variation_count is not none else '-' }}</strong>
                   <small>重量 {{ "%.1f g"|format(item.package_weight_g) if item.package_weight_g is not none else '-' }}</small>
+                  {% if item.competitor_length_cm is not none and item.competitor_width_cm is not none %}
+                  <small>商品 {{ "%.1f"|format(item.competitor_length_cm) }} x {{ "%.1f"|format(item.competitor_width_cm) }}{% if item.competitor_height_cm is not none %} x {{ "%.1f"|format(item.competitor_height_cm) }}{% endif %} cm</small>
+                  {% endif %}
+                  {% if item.package_length_cm is not none and item.package_width_cm is not none %}
+                  <small>包装 {{ "%.1f"|format(item.package_length_cm) }} x {{ "%.1f"|format(item.package_width_cm) }}{% if item.package_height_cm is not none %} x {{ "%.1f"|format(item.package_height_cm) }}{% endif %} cm</small>
+                  {% endif %}
                   <small>上架 {{ item.listing_date or '-' }}</small>
                 </td>
                 <td>
